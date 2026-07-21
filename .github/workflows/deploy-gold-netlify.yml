@@ -18,64 +18,43 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Prepare 10-year gram gold data
-        run: python gold-netlify/update_data.py
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
 
-      - name: Make panel read same-site data
-        run: |
-          python - <<'PY'
-          from pathlib import Path
+      - name: Install statistical dependencies
+        run: python -m pip install --disable-pip-version-check numpy scipy
 
-          path = Path('gold-netlify/index.html')
-          text = path.read_text(encoding='utf-8')
-          start = text.index('async function updateData(){')
-          end = text.index('function aggregate', start)
-          replacement = r'''async function updateData(){
-            hideError();
-            setStatus('Yayınlanmış veri okunuyor…');
-            const controller=new AbortController();
-            const timer=setTimeout(()=>controller.abort(),15000);
-            try{
-              const r=await fetch(`data.json?t=${Date.now()}`,{cache:'no-store',signal:controller.signal});
-              if(!r.ok)throw Error('HTTP '+r.status);
-              const payload=await r.json();
-              if(!Array.isArray(payload.records)||payload.records.length<1000)throw Error('Veri dosyası eksik');
-              DAILY=payload.records.map(x=>({date:x[0],t:new Date(x[0]+'T00:00:00Z'),close:+x[1]})).filter(x=>Number.isFinite(x.close)&&x.close>0);
-              localStorage.setItem('gramAltinCache',JSON.stringify(payload));
-              setStatus(`Hazır: ${DAILY.length.toLocaleString('tr-TR')} işlem günü • ${payload.start_date} – ${payload.end_date} • Güncelleme: ${(payload.generated_at||'').slice(0,16).replace('T',' ')}`,true);
-              render();
-            }catch(e){
-              const c=localStorage.getItem('gramAltinCache');
-              if(c){
-                const payload=JSON.parse(c);
-                DAILY=(payload.records||[]).map(x=>({date:x[0],t:new Date(x[0]+'T00:00:00Z'),close:+x[1]}));
-                setStatus('Yayınlanmış veri okunamadı; cihazdaki son veri gösteriliyor.',true);
-                showError('Veri yenilenemedi: '+e.message);
-                render();
-              }else{
-                setStatus('Veri alınamadı.');
-                showError('Yayınlanmış veri dosyası okunamadı: '+e.message);
-              }
-            }finally{clearTimeout(timer)}
-          }
-          '''
-          text = text[:start] + replacement + text[end:]
-          text = text.replace(
-              'Veri, Yahoo Finance altın vadeli işlem ve USD/TRY serilerinden hesaplanır.',
-              'Veri, yayın sırasında Yahoo Finance altın vadeli işlem ve USD/TRY serilerinden hazırlanır; telefon tarayıcısı dış servise doğrudan bağlanmaz.'
-          )
-          path.write_text(text, encoding='utf-8')
-          PY
+      - name: Build validated analysis
+        run: python gold-netlify/build_analysis.py
 
-      - name: Verify generated files
+      - name: Activate professional interface
+        run: cp gold-netlify/index_v3.html gold-netlify/index.html
+
+      - name: Verify statistical output
         run: |
           python - <<'PY'
           import json
           from pathlib import Path
-          data=json.loads(Path('gold-netlify/data.json').read_text())
-          assert data['count'] >= 1000
-          assert 'fetch(`data.json?' in Path('gold-netlify/index.html').read_text()
-          print(data['count'], data['start_date'], data['end_date'])
+
+          data=json.loads(Path('gold-netlify/analysis.json').read_text())
+          assert data['schema_version'] >= 3
+          assert data['history_count'] >= 1000
+          assert set(data['frequencies']) == {'D','W','M'}
+          for code, result in data['frequencies'].items():
+              assert result['backtest_origins'] >= 12
+              assert len(result['center']) == len(result['forecast_dates'])
+              assert set(result['bands']) == {'50','80','95'}
+              assert set(result['milestones']) == {'1','3','6','12'}
+              for months, milestone in result['milestones'].items():
+                  assert len(milestone['weights']) == 5
+                  assert abs(sum(milestone['weights'])-1) < 1e-5
+          html=Path('gold-netlify/index.html').read_text()
+          assert 'Model Güvenilirliği' in html
+          print(data['history_count'], data['history_start'], data['history_end'])
+          print({k:v['reliability'] for k,v in data['frequencies'].items()})
           PY
 
       - name: Deploy anonymously to Netlify
