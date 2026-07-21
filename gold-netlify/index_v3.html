@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#07111f">
+  <title>Gram Altın Analiz ve Tahmin Paneli</title>
+  <link rel="preconnect" href="https://cdn.plot.ly">
+  <link rel="stylesheet" href="styles_v3.css">
+  <script defer src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <script defer src="app_v3.js"></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="hero">
+      <div>
+        <div class="eyebrow">İstatistiksel karar destek paneli</div>
+        <h1>Gram Altın: Geçmiş, Tahmin ve Model Güvenilirliği</h1>
+        <p>10 yıllık fiyat serisini inceler, birden fazla modeli dış örneklem testleriyle karşılaştırır ve gelecek için tek rakam yerine olasılık aralıkları üretir.</p>
+      </div>
+      <div class="disclaimer">Yatırım tavsiyesi değildir</div>
+    </header>
+
+    <section class="status-card" aria-live="polite">
+      <span class="status-dot" id="statusDot"></span>
+      <div><strong id="statusTitle">Analiz verisi yükleniyor…</strong><div id="statusMeta">Lütfen birkaç saniye bekleyin.</div></div>
+      <button id="refreshBtn" class="secondary-button" type="button">Veriyi yeniden yükle</button>
+    </section>
+
+    <section class="control-panel">
+      <div class="segmented" aria-label="Grafik görünümü"><button type="button" data-view="history">Geçmiş</button><button type="button" data-view="forecast">Tahmin</button><button type="button" data-view="both" class="active">Birlikte</button></div>
+      <label>Frekans<select id="frequency"><option value="D">Günlük</option><option value="W">Haftalık</option><option value="M" selected>Aylık</option></select></label>
+      <label>Geçmiş<select id="historyRange"><option value="1">1 yıl</option><option value="3">3 yıl</option><option value="5">5 yıl</option><option value="10" selected>10 yıl</option></select></label>
+      <label>Tahmin ufku<select id="horizon"><option value="1">1 ay</option><option value="3">3 ay</option><option value="6">6 ay</option><option value="12" selected>12 ay</option></select></label>
+      <label>Olasılık bandı<select id="confidence"><option value="50">%50</option><option value="80" selected>%80</option><option value="95">%95</option></select></label>
+    </section>
+
+    <section class="insight-card"><div class="insight-icon">i</div><div><div class="eyebrow">Sistem ne söylüyor?</div><p id="plainSummary">Veriler yüklendiğinde burada anlaşılır bir özet görünecek.</p></div></section>
+
+    <section class="kpi-grid">
+      <article class="kpi"><span>Son hesaplanan fiyat</span><strong id="lastPrice">—</strong><small id="lastDate">—</small></article>
+      <article class="kpi"><span>Son 1 yıl değişim</span><strong id="return1y">—</strong><small>Nominal TL bazında</small></article>
+      <article class="kpi"><span>Piyasa rejimi</span><strong id="regime">—</strong><small id="volatilityText">—</small></article>
+      <article class="kpi"><span>Mevcut zirve kaybı</span><strong id="drawdown">—</strong><small>Zirveden bugüne</small></article>
+      <article class="kpi emphasis"><span id="forecastLabel">12 ay merkez tahmini</span><strong id="forecastCenter">—</strong><small id="forecastChange">—</small></article>
+      <article class="kpi"><span id="bandLabel">%80 tahmin aralığı</span><strong id="forecastBand">—</strong><small id="reliability">—</small></article>
+    </section>
+
+    <section class="chart-card"><div class="section-heading"><div><div class="eyebrow">Ana grafik</div><h2 id="chartTitle">Geçmiş ve tahmin</h2></div><div class="legend-help">Kesikli çizgi merkez tahmini, gölgeli alan belirsizlik bandını gösterir.</div></div><div id="chart" role="img" aria-label="Gram altın geçmiş ve tahmin grafiği"></div></section>
+
+    <section class="two-column">
+      <article class="panel-card"><div class="section-heading"><div><div class="eyebrow">Karar noktaları</div><h2>1, 3, 6 ve 12 aylık görünüm</h2></div></div><div class="table-wrap"><table><thead><tr><th>Ufuk</th><th>Tarih</th><th>Merkez</th><th>Alt sınır</th><th>Üst sınır</th><th>Bugüne göre</th></tr></thead><tbody id="milestoneBody"></tbody></table></div></article>
+      <article class="panel-card"><div class="section-heading"><div><div class="eyebrow">Model denetimi</div><h2>Seçilen ufukta kalite</h2></div></div><div class="quality-grid"><div><span>sMAPE</span><strong id="metricSmape">—</strong><small>Daha düşük daha iyi</small></div><div><span>Naife göre fark</span><strong id="metricImprovement">—</strong><small>Pozitif değer iyileşme</small></div><div><span>Yön doğruluğu</span><strong id="metricDirection">—</strong><small>Yükseliş/düşüş yönü</small></div><div><span>%80 kapsama</span><strong id="metricCoverage">—</strong><small>Hedef yaklaşık %80</small></div></div><div class="table-wrap compact"><table><thead><tr><th>Model</th><th>Ağırlık</th></tr></thead><tbody id="weightsBody"></tbody></table></div></article>
+    </section>
+
+    <section class="method-card"><details open><summary>Bu sonuç nasıl okunmalı?</summary><div class="method-content"><p><strong>Merkez tahmin</strong>, modellerin ortak en olası yönünü; <strong>tahmin bandı</strong> ise geçmiş dış örneklem hataları ve güncel oynaklık altında makul belirsizlik alanını gösterir.</p><p>Bandın genişlemesi modelin “kararsız” olduğu anlamına gelir. Güvenilirlik etiketi tahminin doğru çıkma garantisi değil, geçmiş testlerdeki hata ve naif modele karşı performansın özetidir.</p></div></details><details><summary>İstatistiksel yöntem</summary><div class="method-content" id="methodologyText"></div></details><details><summary>Veri kaynağı ve sınırlamalar</summary><div class="method-content"><p id="sourceText">—</p><p>Kuyumcu alış-satış makası, fiziki piyasa primi ve işçilik bu teorik piyasa fiyatına dahil değildir. Ani politik, jeopolitik ve düzenleyici şoklar tarihsel bantların dışına taşabilir.</p></div></details></section>
+    <footer>Sonuçlar karar desteği içindir; kesin fiyat veya yatırım önerisi değildir.</footer>
+  </main>
+</body>
+</html>
