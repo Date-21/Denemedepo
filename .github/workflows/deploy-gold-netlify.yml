@@ -1,0 +1,36 @@
+name: Deploy Gold Panel to Netlify
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "gold-netlify/**"
+      - ".github/workflows/deploy-gold-netlify.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Deploy anonymously to Netlify
+        run: |
+          npx --yes netlify-cli@26.2.0 deploy \
+            --allow-anonymous \
+            --dir gold-netlify \
+            --no-build \
+            --created-via cli \
+            --json > deploy.json
+          cat deploy.json
+
+      - name: Upload deployment result
+        uses: actions/upload-artifact@v4
+        with:
+          name: netlify-deploy-result
+          path: deploy.json
+          retention-days: 1
